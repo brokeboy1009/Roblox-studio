@@ -18,8 +18,25 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v2
+      - name: Install Android SDK platform-tools and build-tools
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_ROOT"
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            CMDLINE_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            curl -fL --retry 5 --retry-delay 3 "$CMDLINE_URL" -o /tmp/cmdline-tools.zip
+            mkdir -p /tmp/cmdline_tmp
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline_tmp
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            if [ -d "/tmp/cmdline_tmp/cmdline-tools" ]; then
+              mv /tmp/cmdline_tmp/cmdline-tools/* "$SDK_ROOT/cmdline-tools/latest/"
+            else
+              mv /tmp/cmdline_tmp/* "$SDK_ROOT/cmdline-tools/latest/"
+            fi
+          fi
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Install Godot 4.3 and Android export templates
         run: |
@@ -28,12 +45,12 @@ jobs:
           GODOT_DIR="4.3.stable"
           BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VER}"
 
-          curl -fL --retry 3 --retry-delay 2 "${BASE_URL}/Godot_v${GODOT_VER}_linux.x86_64.zip" -o /tmp/godot.zip
+          curl -fL --retry 5 --retry-delay 3 "${BASE_URL}/Godot_v${GODOT_VER}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot_bin
           mv /tmp/godot_bin/Godot_v${GODOT_VER}_linux.x86_64 /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
 
-          curl -fL --retry 3 --retry-delay 2 "${BASE_URL}/Godot_v${GODOT_VER}_export_templates.tpz" -o /tmp/templates.tpz
+          curl -fL --retry 5 --retry-delay 3 "${BASE_URL}/Godot_v${GODOT_VER}_export_templates.tpz" -o /tmp/templates.tpz
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_DIR}"
           unzip -q /tmp/templates.tpz -d /tmp/templates_tmp
           if [ -d "/tmp/templates_tmp/templates" ]; then
