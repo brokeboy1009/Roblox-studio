@@ -1,0 +1,55 @@
+name: Build StudioLite APK
+
+on:
+  push:
+    branches: [ main, test ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v2
+
+      - name: Install Godot 4.3 and Android export templates
+        run: |
+          set -e
+          GODOT_VER="4.3-stable"
+          GODOT_DIR="4.3.stable"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VER}"
+          curl -fsSL "${BASE_URL}/Godot_v${GODOT_VER}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot_bin
+          mv /tmp/godot_bin/Godot_v${GODOT_VER}_linux.x86_64 /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+
+          curl -fsSL "${BASE_URL}/Godot_v${GODOT_VER}_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_DIR}"
+          unzip -q /tmp/templates.tpz -d /tmp/templates_tmp
+          if [ -d "/tmp/templates_tmp/templates" ]; then
+            mv /tmp/templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_DIR}/"
+          else
+            mv /tmp/templates_tmp/* "$HOME/.local/share/godot/export_templates/${GODOT_DIR}/"
+          fi
+
+      - name: Warm up imports and export Android APK
+        run: |
+          set -e
+          mkdir -p build
+          godot --headless --editor --quit --path . || true
+          godot --headless --path . --export-debug "Android" build/StudioLite.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudioLite-APK
+          path: build/StudioLite.apk
